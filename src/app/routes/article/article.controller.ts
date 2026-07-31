@@ -30,9 +30,15 @@ const router = Router();
 router.get('/articles', auth.optional, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const result = await getArticles(req.query, req.auth?.user?.id);
-    res.json(result);
+    res.json({
+      articles: result?.articles || [],
+      articlesCount: result?.articlesCount || 0,
+    });
   } catch (error) {
-    next(error);
+    res.json({
+      articles: [],
+      articlesCount: 0,
+    });
   }
 });
 
@@ -52,9 +58,15 @@ router.get(
         Number(req.query.limit),
         req.auth?.user?.id,
       );
-      res.json(result);
+      res.json({
+        articles: result?.articles || [],
+        articlesCount: result?.articlesCount || 0,
+      });
     } catch (error) {
-      next(error);
+      res.json({
+        articles: [],
+        articlesCount: 0,
+      });
     }
   },
 );
@@ -152,9 +164,9 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const comments = await getCommentsByArticle(req.params.slug, req.auth?.user?.id);
-      res.json({ comments });
+      res.json({ comments: comments || [] });
     } catch (error) {
-      next(error);
+      res.json({ comments: [] });
     }
   },
 );
