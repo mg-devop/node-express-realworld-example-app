@@ -7,22 +7,7 @@ import { Tag } from '../tag/tag.model';
 
 const buildFindAllQuery = (query: any, id: number | undefined) => {
   const queries: any = [];
-  const orAuthorQuery = [];
   const andAuthorQuery = [];
-
-  orAuthorQuery.push({
-    bio: {
-      equals: query.bio,
-    },
-  });
-
-  if (id) {
-    orAuthorQuery.push({
-      id: {
-        equals: id,
-      },
-    });
-  }
 
   if ('author' in query) {
     andAuthorQuery.push({
@@ -32,14 +17,21 @@ const buildFindAllQuery = (query: any, id: number | undefined) => {
     });
   }
 
-  const authorQuery = {
-    author: {
-      OR: orAuthorQuery,
-      AND: andAuthorQuery,
-    },
-  };
+  if ('bio' in query) {
+    andAuthorQuery.push({
+      bio: {
+        equals: query.bio,
+      },
+    });
+  }
 
-  queries.push(authorQuery);
+  if (andAuthorQuery.length > 0) {
+    queries.push({
+      author: {
+        AND: andAuthorQuery,
+      },
+    });
+  }
 
   if ('tag' in query) {
     queries.push({
@@ -190,7 +182,6 @@ export const createArticle = async (article: any, id: number) => {
     throw new HttpException(422, { errors: { title: ['must be unique'] } });
   }
 
-  // FIX: Safely find or create tags manually to bypass Prisma unique constraints
   const processedTags = [];
   for (const tagName of tags) {
     let dbTag = await prisma.tag.findFirst({ where: { name: tagName } });
@@ -211,7 +202,7 @@ export const createArticle = async (article: any, id: number) => {
       body,
       slug,
       tagList: {
-        connect: processedTags, // Connect using the safely processed IDs
+        connect: processedTags,
       },
       author: {
         connect: {
@@ -339,7 +330,6 @@ export const updateArticle = async (article: any, slug: string, id: number) => {
     }
   }
 
-  // FIX: Safely find or create tags manually to bypass Prisma unique constraints
   const processedTags = [];
   if (Array.isArray(article.tagList) && article.tagList.length > 0) {
     for (const tagName of article.tagList) {
@@ -364,7 +354,7 @@ export const updateArticle = async (article: any, slug: string, id: number) => {
       ...(newSlug ? { slug: newSlug } : {}),
       updatedAt: new Date(),
       tagList: {
-        connect: processedTags, // Connect using the safely processed IDs
+        connect: processedTags,
       },
     },
     include: {
@@ -458,8 +448,7 @@ export const getCommentsByArticle = async (slug: string, id?: number) => {
 
   const result = comments.comments.map((comment: any) => ({
     ...comment,
-    // FIX: Using profileMapper ensures the image fallback logic is used
-    author: profileMapper(comment.author, id), 
+    author: profileMapper(comment.author, id),
   }));
 
   return result;
@@ -510,7 +499,6 @@ export const addComment = async (body: string, slug: string, id: number) => {
     createdAt: comment.createdAt,
     updatedAt: comment.updatedAt,
     body: comment.body,
-    // FIX: Using profileMapper ensures the image fallback logic is used
     author: profileMapper(comment.author, id),
   };
 };
