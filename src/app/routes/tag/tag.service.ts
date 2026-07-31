@@ -5,7 +5,12 @@ const getTags = async (): Promise<string[]> => {
     select: {
       name: true,
     },
-    take: 20, 
+    orderBy: {
+      articles: {
+        _count: 'desc',
+      },
+    },
+    take: 20,
   });
 
   return tags.map((tag) => tag.name);
