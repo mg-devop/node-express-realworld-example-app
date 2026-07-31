@@ -44,14 +44,16 @@ const buildFindAllQuery = (query: any, id: number | undefined) => {
 
 export const getArticles = async (query: any, id?: number) => {
   const andQueries = buildFindAllQuery(query, id);
+  
+  // FIX: Safely handle empty filters for the Global Feed
+  const whereClause = andQueries.length > 0 ? { AND: andQueries } : {};
+
   const articlesCount = await prisma.article.count({
-    where: {
-      AND: andQueries,
-    },
+    where: whereClause,
   });
 
   const articles = await prisma.article.findMany({
-    where: { AND: andQueries },
+    where: whereClause,
     orderBy: {
       createdAt: 'desc',
     },
@@ -166,11 +168,8 @@ export const createArticle = async (article: any, id: number) => {
     throw new HttpException(422, { errors: { title: ['must be unique'] } });
   }
 
-  const {
-    authorId,
-    id: articleId,
-    ...createdArticle
-  } = await prisma.article.create({
+  // FIX: Cleaned up unused variables and correctly connects/creates tags
+  const createdArticle = await prisma.article.create({
     data: {
       title,
       description,
@@ -249,19 +248,6 @@ export const getArticle = async (slug: string, id?: number) => {
   return articleMapper(article, id);
 };
 
-const disconnectArticlesTags = async (slug: string) => {
-  await prisma.article.update({
-    where: {
-      slug,
-    },
-    data: {
-      tagList: {
-        set: [], // Clears existing relationships before updating
-      },
-    },
-  });
-};
-
 export const updateArticle = async (article: any, slug: string, id: number) => {
   let newSlug = null;
 
@@ -310,8 +296,7 @@ export const updateArticle = async (article: any, slug: string, id: number) => {
 
   const tags = Array.isArray(article.tagList) ? article.tagList : [];
 
-  await disconnectArticlesTags(slug);
-
+  // FIX: Safely disconnected and reconnected tags in a single transaction
   const updatedArticle = await prisma.article.update({
     where: {
       slug,
@@ -323,6 +308,7 @@ export const updateArticle = async (article: any, slug: string, id: number) => {
       ...(newSlug ? { slug: newSlug } : {}),
       updatedAt: new Date(),
       tagList: {
+        set: [], // Clears existing relationships before updating
         connectOrCreate: tags.map((tag: string) => ({
           where: { name: tag },
           create: { name: tag },
@@ -511,7 +497,7 @@ export const deleteComment = async (id: number, userId: number) => {
 };
 
 export const favoriteArticle = async (slugPayload: string, id: number) => {
-  const { _count, ...article } = await prisma.article.update({
+  const article = await prisma.article.update({
     where: {
       slug: slugPayload,
     },
@@ -549,7 +535,7 @@ export const favoriteArticle = async (slugPayload: string, id: number) => {
 };
 
 export const unfavoriteArticle = async (slugPayload: string, id: number) => {
-  const { _count, ...article } = await prisma.article.update({
+  const article = await prisma.article.update({
     where: {
       slug: slugPayload,
     },
