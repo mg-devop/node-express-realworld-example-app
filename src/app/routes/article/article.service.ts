@@ -7,32 +7,19 @@ import { Tag } from '../tag/tag.model';
 
 const buildFindAllQuery = (query: any, id: number | undefined) => {
   const queries: any = [];
-  const andAuthorQuery = [];
 
+  // Only filter by author if explicitly requested in query parameters
   if ('author' in query) {
-    andAuthorQuery.push({
-      username: {
-        equals: query.author,
-      },
-    });
-  }
-
-  if ('bio' in query) {
-    andAuthorQuery.push({
-      bio: {
-        equals: query.bio,
-      },
-    });
-  }
-
-  if (andAuthorQuery.length > 0) {
     queries.push({
       author: {
-        AND: andAuthorQuery,
+        username: {
+          equals: query.author,
+        },
       },
     });
   }
 
+  // Only filter by tag if explicitly requested
   if ('tag' in query) {
     queries.push({
       tagList: {
@@ -43,6 +30,7 @@ const buildFindAllQuery = (query: any, id: number | undefined) => {
     });
   }
 
+  // Only filter by favorited if explicitly requested
   if ('favorited' in query) {
     queries.push({
       favoritedBy: {
